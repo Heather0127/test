@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEONSTRIKE · 渗透测试控制台</title>
+<style>
+:root{
+  --bg:#04060f; --panel:rgba(10,18,38,.62); --line:rgba(0,229,255,.22);
+  --cyan:#00e5ff; --pink:#ff2bd6; --green:#00ff9c; --yellow:#ffd166;
+  --red:#ff4d6d; --violet:#7c4dff; --text:#d9e8ff; --dim:#7d93b8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:radial-gradient(1200px 700px at 15% -10%,rgba(124,77,255,.20),transparent 60%),
+             radial-gradient(1000px 600px at 110% 20%,rgba(255,43,214,.14),transparent 55%),
+             radial-gradient(900px 600px at 50% 120%,rgba(0,229,255,.12),transparent 60%),
+             var(--bg);
+  color:var(--text); font-family:"Consolas","JetBrains Mono","Cascadia Code",ui-monospace,monospace;
+  min-height:100%; overflow-x:hidden;
+}
+#bg{position:fixed;inset:0;z-index:0;display:block}
+#rain{position:fixed;inset:0;z-index:0;display:block;opacity:.15;pointer-events:none}
+.scanlines{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px)}
+.scanbar{position:fixed;left:0;right:0;height:90px;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(0,229,255,.06),transparent);
+  animation:scanmove 7s linear infinite}
+@keyframes scanmove{0%{top:-12%}100%{top:112%}}
+.wrap{position:relative;z-index:2;max-width:1280px;margin:0 auto;padding:26px 22px 60px}
+
+/* ---------- header ---------- */
+header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:26px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:46px;height:46px;border-radius:12px;position:relative;
+  background:conic-gradient(from 0deg,var(--cyan),var(--violet),var(--pink),var(--cyan));
+  animation:spin 6s linear infinite;box-shadow:0 0 26px rgba(0,229,255,.45)}
+.logo::after{content:"";position:absolute;inset:5px;border-radius:8px;background:#070b18}
+.logo::before{content:"</>";position:absolute;inset:0;display:grid;place-items:center;
+  z-index:1;font-weight:700;font-size:15px;color:var(--cyan);animation:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.glitch{font-size:30px;font-weight:800;letter-spacing:.14em;position:relative;color:#eaf6ff;text-shadow:0 0 18px rgba(0,229,255,.55)}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;overflow:hidden}
+.glitch::before{color:var(--pink);clip-path:inset(0 0 58% 0);animation:gl1 2.6s infinite linear alternate-reverse}
+.glitch::after{color:var(--cyan);clip-path:inset(58% 0 0 0);animation:gl2 3.1s infinite linear alternate-reverse}
+@keyframes gl1{0%{transform:translate(0)}20%{transform:translate(-2px,1px)}40%{transform:translate(2px,-1px)}60%{transform:translate(-1px,0)}100%{transform:translate(1px,1px)}}
+@keyframes gl2{0%{transform:translate(0)}25%{transform:translate(2px,0)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,-1px)}100%{transform:translate(-1px,0)}}
+.sub{font-size:11px;letter-spacing:.34em;color:var(--dim);margin-top:4px}
+.clock{font-size:13px;color:var(--cyan);border:1px solid var(--line);padding:8px 14px;border-radius:10px;
+  background:rgba(0,229,255,.06);box-shadow:inset 0 0 18px rgba(0,229,255,.08);letter-spacing:.08em}
+
+/* ---------- panels ---------- */
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media(max-width:1180px){.panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.panels{grid-template-columns:1fr}}
+.panel{position:relative;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--line);border-radius:18px;padding:22px 22px 20px;overflow:hidden;
+  transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
+.panel::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--cyan),var(--violet),transparent);opacity:.9}
+.panel.pink::before{background:linear-gradient(90deg,transparent,var(--pink),var(--violet),transparent)}
+.panel:hover{transform:translateY(-4px);border-color:rgba(0,229,255,.45);box-shadow:0 18px 50px rgba(0,0,0,.5),0 0 34px rgba(0,229,255,.12)}
+.panel.pink:hover{border-color:rgba(255,43,214,.5);box-shadow:0 18px 50px rgba(0,0,0,.5),0 0 34px rgba(255,43,214,.14)}
+.panel.green::before{background:linear-gradient(90deg,transparent,var(--green),var(--cyan),transparent)}
+.panel.green:hover{border-color:rgba(0,255,156,.5);box-shadow:0 18px 50px rgba(0,0,0,.5),0 0 34px rgba(0,255,156,.16)}
+.panel.green .dot{background:var(--green);box-shadow:0 0 12px var(--green)}
+.panel h2{font-size:17px;letter-spacing:.1em;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);animation:pulse 1.8s infinite}
+.panel.pink .dot{background:var(--pink);box-shadow:0 0 12px var(--pink)}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+.desc{font-size:12px;color:var(--dim);margin-bottom:14px;line-height:1.6}
+label{display:block;font-size:11.5px;letter-spacing:.12em;color:#9fb8de;margin:10px 0 5px}
+input[type=text],textarea{width:100%;background:rgba(3,8,20,.78);border:1px solid rgba(0,229,255,.18);
+  color:#e6f3ff;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:12.5px;outline:none;
+  transition:border-color .2s,box-shadow .2s}
+textarea{resize:vertical;min-height:64px;line-height:1.5}
+input[type=text]:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.14),0 0 18px rgba(0,229,255,.12)}
+.panel.pink input[type=text]:focus,.panel.pink textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,43,214,.14),0 0 18px rgba(255,43,214,.12)}
+.panel.green input[type=text]:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,255,156,.14),0 0 18px rgba(0,255,156,.12)}
+.row{display:flex;gap:12px}.row>*{flex:1;min-width:0}
+.opts{display:flex;align-items:center;gap:18px;margin-top:12px;flex-wrap:wrap;font-size:12px;color:#a9c0e4}
+.opts label{display:flex;align-items:center;gap:6px;margin:0;letter-spacing:0;font-size:12px;color:#a9c0e4;cursor:pointer}
+input[type=checkbox]{accent-color:var(--cyan);width:14px;height:14px}
+.panel.pink input[type=checkbox]{accent-color:var(--pink)}
+.num{width:70px!important;flex:none!important}
+
+.btn{position:relative;width:100%;margin-top:16px;padding:13px 18px;border:0;border-radius:12px;cursor:pointer;
+  font-family:inherit;font-weight:800;font-size:13.5px;letter-spacing:.2em;color:#02121a;overflow:hidden;
+  background:linear-gradient(100deg,var(--cyan),#5cf0ff 35%,var(--violet) 100%);
+  box-shadow:0 6px 24px rgba(0,229,255,.28),inset 0 0 0 1px rgba(255,255,255,.25);
+  transition:transform .15s ease,box-shadow .25s ease,filter .2s}
+.panel.pink .btn{color:#1a0316;background:linear-gradient(100deg,var(--pink),#ff7ae4 35%,var(--violet) 100%);
+  box-shadow:0 6px 24px rgba(255,43,214,.3),inset 0 0 0 1px rgba(255,255,255,.22)}
+.panel.green .btn{color:#03170f;background:linear-gradient(100deg,var(--green),#7dffc4 35%,var(--cyan) 100%);
+  box-shadow:0 6px 24px rgba(0,255,156,.3),inset 0 0 0 1px rgba(255,255,255,.22)}
+.btn::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);
+  animation:sheen 2.8s infinite}
+@keyframes sheen{0%{left:-60%}55%{left:130%}100%{left:130%}}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.btn:active{transform:translateY(1px) scale(.995)}
+.btn:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.4)}
+.btn:disabled::after{animation:none}
+
+/* ---------- terminal ---------- */
+.console{margin-top:24px;position:relative;background:rgba(2,6,16,.82);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.console-head{display:flex;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid rgba(0,229,255,.14);
+  background:linear-gradient(90deg,rgba(0,229,255,.08),transparent 60%);font-size:12px;letter-spacing:.14em;color:#9fd9ff}
+.console-head .lights{display:flex;gap:6px;margin-right:6px}
+.lights i{width:10px;height:10px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+#statusText{margin-left:auto;color:var(--dim);letter-spacing:.08em}
+#statusText.run{color:var(--cyan)}#statusText.ok{color:var(--green)}#statusText.err{color:var(--red)}
+#terminal{height:330px;overflow-y:auto;padding:14px 18px;font-size:12.5px;line-height:1.75;scroll-behavior:smooth}
+#terminal::-webkit-scrollbar{width:8px}#terminal::-webkit-scrollbar-thumb{background:rgba(0,229,255,.25);border-radius:8px}
+#terminal .empty{color:#4a5f84;font-style:italic}
+.line{white-space:pre-wrap;word-break:break-all;animation:slidein .22s ease both}
+@keyframes slidein{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.line .tag{display:inline-block;min-width:42px;font-weight:700;margin-right:8px}
+.line.step{color:#7fe6ff}.line.step .tag{color:var(--cyan)}
+.line.info{color:#8ea3c4}.line.info .tag{color:#5d7699}
+.line.good{color:#8dffd2}.line.good .tag{color:var(--green)}
+.line.ok{color:#c9ffe8;font-weight:700;text-shadow:0 0 12px rgba(0,255,156,.55)}.line.ok .tag{color:var(--green)}
+.line.bad{color:#ff9db0}.line.bad .tag{color:var(--red)}
+.line.try{color:#5b6f93}.line.try .tag{color:#46587a}
+.cursor{display:inline-block;width:8px;height:14px;background:var(--cyan);margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.busybar{height:3px;background:rgba(0,229,255,.08);overflow:hidden}
+.busybar.on::after{content:"";display:block;height:100%;width:40%;
+  background:linear-gradient(90deg,transparent,var(--cyan),var(--pink),transparent);
+  animation:busy 1.1s linear infinite}
+@keyframes busy{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+
+/* ---------- results ---------- */
+#results{margin-top:24px;display:grid;gap:20px}
+.verdict{display:flex;align-items:center;gap:18px;padding:20px 24px;border-radius:18px;border:1px solid;position:relative;overflow:hidden;
+  background:rgba(8,12,28,.7);backdrop-filter:blur(10px);animation:pop .35s ease both}
+@keyframes pop{from{opacity:0;transform:scale(.97) translateY(8px)}to{opacity:1;transform:none}}
+.verdict.bad{border-color:rgba(255,77,109,.55);box-shadow:0 0 40px rgba(255,77,109,.2)}
+.verdict.safe{border-color:rgba(0,255,156,.45);box-shadow:0 0 40px rgba(0,255,156,.14)}
+.verdict.win{border-color:rgba(0,255,156,.6);box-shadow:0 0 46px rgba(0,255,156,.25)}
+.verdict .big{font-size:30px;font-weight:900;letter-spacing:.16em}
+.verdict.bad .big{color:#ff6b85;text-shadow:0 0 24px rgba(255,77,109,.75);animation:flicker 2.2s infinite}
+.verdict.safe .big,.verdict.win .big{color:var(--green);text-shadow:0 0 24px rgba(0,255,156,.7)}
+@keyframes flicker{0%,100%{opacity:1}92%{opacity:1}94%{opacity:.65}96%{opacity:1}98%{opacity:.8}}
+.verdict .meta{color:var(--dim);font-size:12px;line-height:1.7}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;animation:pop .35s ease both;
+  transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);border-color:rgba(0,229,255,.5)}
+.card .k{font-size:10.5px;letter-spacing:.2em;color:var(--dim);margin-bottom:7px}
+.card .v{font-size:16px;font-weight:700;color:#eaf6ff;word-break:break-all}
+.card .v.cy{color:var(--cyan)}.card .v.gr{color:var(--green)}.card .v.pk{color:var(--pink)}
+.block{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;animation:pop .35s ease both}
+.block h3{font-size:14px;letter-spacing:.12em;color:var(--cyan);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.block h3 .pill{font-size:10px;padding:2px 8px;border-radius:99px;background:rgba(0,229,255,.12);color:var(--cyan);letter-spacing:.08em}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(0,229,255,.1);vertical-align:top}
+th{color:#89a6cf;font-weight:600;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
+tr:hover td{background:rgba(0,229,255,.05)}
+.tbl-tag{display:inline-block;padding:2px 9px;border-radius:8px;background:rgba(124,77,255,.18);color:#c9b8ff;font-weight:700;margin-right:6px}
+.ev{color:#8ea3c4;font-size:12px;line-height:1.75;margin-top:6px}
+.cred{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:14px;border:1px solid rgba(0,255,156,.45);
+  background:linear-gradient(100deg,rgba(0,255,156,.12),rgba(0,229,255,.05));animation:pop .35s ease both}
+.cred .u,.cred .p{font-size:19px;font-weight:800;color:#eafff7;text-shadow:0 0 16px rgba(0,255,156,.5)}
+.cred .sep{color:var(--green);font-size:20px;opacity:.7}
+.cred .lbl{font-size:10px;letter-spacing:.2em;color:var(--dim)}
+.verdict.xss{border-color:rgba(255,209,102,.55);box-shadow:0 0 42px rgba(255,209,102,.2)}
+.verdict.xss .big{color:var(--yellow);text-shadow:0 0 26px rgba(255,209,102,.8);animation:flicker 2.2s infinite}
+.pocbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:12px;border:1px solid rgba(0,255,156,.35);
+  background:rgba(0,255,156,.06);box-shadow:inset 0 0 24px rgba(0,255,156,.06)}
+.pocbox code{flex:1;min-width:220px;font-size:14.5px;color:#c9ffe8;word-break:break-all;text-shadow:0 0 12px rgba(0,255,156,.5)}
+.poc-actions{display:flex;gap:8px}
+.mini-btn{font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;color:#02121a;text-decoration:none;cursor:pointer;
+  border:0;border-radius:9px;padding:8px 13px;background:linear-gradient(100deg,var(--green),var(--cyan));
+  box-shadow:0 4px 16px rgba(0,255,156,.25);transition:transform .15s,filter .2s}
+.mini-btn:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;padding:5px 10px;border-radius:9px;border:1px solid;word-break:break-all;animation:pop .3s ease both}
+.chip.raw{color:#b8ffe4;border-color:rgba(0,255,156,.5);background:rgba(0,255,156,.08)}
+.chip.encoded{color:#9fe9ff;border-color:rgba(0,229,255,.4);background:rgba(0,229,255,.07)}
+.chip.partial{color:#ffd98a;border-color:rgba(255,209,102,.45);background:rgba(255,209,102,.07)}
+.chip.absent{color:#ff9db0;border-color:rgba(255,77,109,.45);background:rgba(255,77,109,.07)}
+footer{margin-top:34px;text-align:center;font-size:11px;color:#4a5f84;letter-spacing:.14em}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="rain"></canvas>
+<div class="scanlines"></div>
+<div class="scanbar"></div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <div class="glitch" data-text="NEONSTRIKE">NEONSTRIKE</div>
+        <div class="sub">DVWA PENTEST CONSOLE · 127.0.0.1</div>
+      </div>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </header>
+
+  <section class="panels">
+    <!-- SQL 注入 -->
+    <div class="panel" id="panel-sqli">
+      <h2><span class="dot"></span>SQL 注入扫描 <span style="font-size:10px;color:var(--dim);letter-spacing:.2em">/ SQLI SCANNER</span></h2>
+      <div class="desc">对目标 GET 参数做报错型 / 布尔盲注 / 时间盲注检测，命中后自动 UNION 探测并提取库名、表名、列名与字段数据。</div>
+      <label>目标 URL</label>
+      <input type="text" id="sqli-url">
+      <label>COOKIE</label>
+      <input type="text" id="sqli-cookie">
+      <div class="opts">
+        <label><input type="checkbox" id="sqli-time" checked> 时间盲注</label>
+        <label><input type="checkbox" id="sqli-exploit" checked> 自动利用</label>
+        <label>导出上限 <input type="text" class="num" id="sqli-limit" value="50"></label>
+      </div>
+      <button class="btn" id="sqli-run">⚡ 发 起 扫 描</button>
+    </div>
+
+    <!-- 暴力破解 -->
+    <div class="panel pink" id="panel-brute">
+      <h2><span class="dot"></span>登录爆破 <span style="font-size:10px;color:var(--dim);letter-spacing:.2em">/ BRUTE FORCE</span></h2>
+      <div class="desc">对 DVWA brute 页面进行 GET 口令爆破，内置常用小字典，可用逗号或换行自定义。</div>
+      <label>目标 URL</label>
+      <input type="text" id="brute-url">
+      <label>COOKIE</label>
+      <input type="text" id="brute-cookie">
+      <div class="row">
+        <div>
+          <label>用户名（逗号/换行分隔）</label>
+          <textarea id="brute-users"></textarea>
+        </div>
+        <div>
+          <label>密码（逗号/换行分隔）</label>
+          <textarea id="brute-passes"></textarea>
+        </div>
+      </div>
+      <div class="opts">
+        <label>间隔(秒) <input type="text" class="num" id="brute-delay" value="0"></label>
+        <label><input type="checkbox" id="brute-all"> 命中后继续</label>
+      </div>
+      <button class="btn" id="brute-run">🔥 开 始 爆 破</button>
+    </div>
+
+    <!-- XSS -->
+    <div class="panel green" id="panel-xss">
+      <h2><span class="dot"></span>XSS 检测 <span style="font-size:10px;color:var(--dim);letter-spacing:.2em">/ XSS SCANNER</span></h2>
+      <div class="desc">反射型 XSS 检测：仅以 alert(1) 弹窗为准、不做其它破坏；自动识别反射上下文，遇到过滤/WAF 输出绕过分析，并给出最终 PoC。</div>
+      <label>目标 URL</label>
+      <input type="text" id="xss-url">
+      <label>COOKIE</label>
+      <input type="text" id="xss-cookie">
+      <label>参数名（留空自动识别）</label>
+      <input type="text" id="xss-param" placeholder="name">
+      <button class="btn" id="xss-run">💥 发 起 X S S 检 测</button>
+    </div>
+  </section>
+
+  <!-- 终端 -->
+  <section class="console">
+    <div class="console-head">
+      <span class="lights"><i></i><i></i><i></i></span>
+      <span id="termTitle">TERMINAL // 待命</span>
+      <span id="statusText">IDLE</span>
+    </div>
+    <div class="busybar" id="busybar"></div>
+    <div id="terminal"><div class="empty">// 等待指令... 选择上方任意扫描模块开始</div></div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="results"></section>
+  <footer>NEONSTRIKE · 仅供本地授权靶场（DVWA @ 127.0.0.1）使用</footer>
+</div>
+
+<script>
+/* ================= 粒子星座背景 ================= */
+(function(){
+  const cv = document.getElementById('bg'), ctx = cv.getContext('2d');
+  let W, H, pts = [], mouse = {x:-9999, y:-9999};
+  const N = 90, LINK = 150;
+  function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  function init(){
+    pts = Array.from({length:N}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      vx: (Math.random()-.5)*.45, vy: (Math.random()-.5)*.45,
+      r: Math.random()*1.8+.6, hue: Math.random()<.5 ? '0,229,255' : (Math.random()<.5 ? '124,77,255' : '255,43,214')
+    }));
+  }
+  addEventListener('resize', ()=>{ resize(); init(); });
+  addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  resize(); init();
+  (function loop(){
+    ctx.clearRect(0,0,W,H);
+    for (const p of pts){
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
+      if (d < 130){ p.x += dx/d*1.2; p.y += dy/d*1.2; }
+    }
+    for (let i=0;i<N;i++){
+      const a = pts[i];
+      for (let j=i+1;j<N;j++){
+        const b = pts[j], d = Math.hypot(a.x-b.x, a.y-b.y);
+        if (d < LINK){
+          ctx.strokeStyle = `rgba(${a.hue},${(1-d/LINK)*.22})`;
+          ctx.lineWidth = .7;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        }
+      }
+      ctx.beginPath(); ctx.arc(a.x,a.y,a.r,0,7);
+      ctx.fillStyle = `rgba(${a.hue},.75)`; ctx.shadowBlur = 10; ctx.shadowColor = `rgb(${a.hue})`;
+      ctx.fill(); ctx.shadowBlur = 0;
+    }
+    requestAnimationFrame(loop);
+  })();
+})();
+
+/* ================= Matrix 字符雨 ================= */
+(function(){
+  const cv = document.getElementById('rain'), ctx = cv.getContext('2d');
+  const CHARS = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン<>{}[]/*$#%&';
+  let W, H, cols, drops, fs = 15;
+  function resize(){
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    cols = Math.floor(W / fs);
+    drops = Array.from({length: cols}, () => Math.random() * -H / fs);
+  }
+  addEventListener('resize', resize); resize();
+  let last = 0;
+  function loop(t){
+    if (t - last > 55){
+      last = t;
+      ctx.fillStyle = 'rgba(3,6,15,0.14)'; ctx.fillRect(0, 0, W, H);
+      ctx.font = fs + 'px monospace';
+      for (let i = 0; i < cols; i++){
+        const ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+        const x = i * fs, y = drops[i] * fs;
+        ctx.fillStyle = Math.random() < .08 ? '#c9ffe8' : '#00ff9c';
+        ctx.fillText(ch, x, y);
+        if (y > H && Math.random() > .975) drops[i] = 0;
+        drops[i] += 1;
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ================= 时钟 ================= */
+setInterval(()=>{ document.getElementById('clock').textContent = new Date().toLocaleTimeString('zh-CN',{hour12:false}); }, 500);
+
+/* ================= 通用 ================= */
+const $ = id => document.getElementById(id);
+const term = $('terminal'), statusText = $('statusText'), termTitle = $('termTitle'), busybar = $('busybar');
+const TAG = {step:'[*]', info:'   ', good:'[+]', bad:'[-]', try:'[.]', ok:'[+]'};
+
+function setBusy(kind, on){
+  busybar.classList.toggle('on', on);
+  statusText.className = on ? 'run' : '';
+  statusText.textContent = on ? 'RUNNING' : 'IDLE';
+  $(kind + '-run').disabled = on;
+}
+function resetTerminal(title, kind){
+  term.innerHTML = '';
+  termTitle.textContent = 'TERMINAL // ' + title;
+  termTitle.style.color = kind === 'brute' ? 'var(--pink)' : (kind === 'xss' ? 'var(--green)' : 'var(--cyan)');
+  busybar.classList.add('on');
+  statusText.className = 'run'; statusText.textContent = 'RUNNING';
+}
+function appendLog(entry){
+  const div = document.createElement('div');
+  div.className = 'line ' + entry.level;
+  const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = TAG[entry.level] || '[*]';
+  div.appendChild(tag);
+  div.appendChild(document.createTextNode(entry.text));
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+function finishJob(status){
+  busybar.classList.remove('on');
+  statusText.className = status === 'error' ? 'err' : (status === 'done' ? 'ok' : '');
+  statusText.textContent = status === 'error' ? 'ERROR' : (status === 'done' ? 'DONE' : 'IDLE');
+}
+
+async function startJob(kind, payload){
+  resetTerminal({sqli:'SQL 注入扫描', brute:'暴力破解', xss:'XSS 反射检测'}[kind] || kind, kind);
+  setBusy(kind, true);
+  $('results').innerHTML = '';
+  let id;
+  try{
+    const r = await fetch('/api/' + kind, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (!r.ok){ throw new Error(j.error || '请求失败'); }
+    id = j.id;
+  }catch(e){
+    appendLog({level:'bad', text:'启动任务失败: ' + e.message});
+    finishJob('error'); setBusy(kind, false); return;
+  }
+  let seen = 0;
+  const timer = setInterval(async ()=>{
+    try{
+      const s = await (await fetch('/api/jobs/' + id)).json();
+      for (let i = seen; i < s.logs.length; i++) appendLog(s.logs[i]);
+      seen = s.logs.length;
+      if (s.status !== 'running'){
+        clearInterval(timer);
+        finishJob(s.status);
+        setBusy(kind, false);
+        if (s.result) renderResult(kind, s.result);
+      }
+    }catch(e){ /* 网络抖动，下轮重试 */ }
+  }, 300);
+}
+
+/* ================= 结果渲染 ================= */
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function card(k, v, cls){
+  return `<div class="card"><div class="k">${esc(k)}</div><div class="v ${cls||''}">${esc(v == null || v === '' ? '—' : v)}</div></div>`;
+}
+function renderResult(kind, data){
+  const box = $('results');
+  if (kind === 'sqli'){
+    if (!data.vulnerable){
+      box.innerHTML = `<div class="verdict safe"><div class="big">SECURE</div><div class="meta">未发现 SQL 注入<br>参数在报错 / 布尔 / 时间三个维度上均未表现出注入特征</div></div>`;
+      return;
+    }
+    let html = `<div class="verdict bad"><div class="big">VULNERABLE</div><div class="meta">发现 ${data.findings.length} 个可注入参数<br>${data.findings.map(f => '参数 <b style="color:#ff9db0">' + esc(f.param) + '</b> · ' + esc(f.techniques.join(' / '))).join('<br>')}</div></div>`;
+    for (const f of data.findings){
+      html += `<div class="block"><h3>注入详情 <span class="pill">${esc(f.param)}</span></h3>` +
+        `<div class="ev">${f.evidence.map(e => '› ' + esc(e)).join('<br>')}</div></div>`;
+    }
+    const e = data.exploit;
+    if (e){
+      const info = e.info || {};
+      if (!e.columns){
+        html += `<div class="verdict safe"><div class="big" style="font-size:20px">UNION 未生效</div><div class="meta">${esc(e.error || '未找到可回显的列')}</div></div>`;
+      }else{
+        html += `<div class="cards">` +
+          card('列数 / 回显列', e.columns + ' / ' + (e.visible || []).join(','), 'cy') +
+          card('数据库版本', info.version, 'cy') +
+          card('数据库用户', info.user, 'pk') +
+          card('当前数据库', info.database, 'gr') +
+          `</div>`;
+        const tables = e.tables || {};
+        const names = Object.keys(tables);
+        if (names.length){
+          html += `<div class="block"><h3>表名 <span class="pill">${names.length} 张</span></h3>` +
+            names.map(t => `<span class="tbl-tag">${esc(t)}</span>`).join(' ') + `</div>`;
+          for (const t of names){
+            const meta = tables[t];
+            html += `<div class="block"><h3>表 ${esc(t)} <span class="pill">${esc(meta.columns.join(' , '))}</span></h3>`;
+            if (meta.rows && meta.rows.length){
+              html += `<table><thead><tr>${meta.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
+              for (const row of meta.rows){
+                const cells = String(row).split(':');
+                html += `<tr>${meta.columns.map((c, i) => `<td>${esc(cells[i] == null ? '' : cells[i])}</td>`).join('')}</tr>`;
+              }
+              html += `</tbody></table>`;
+            }else{
+              html += `<div class="ev">未获取到数据</div>`;
+            }
+            html += `</div>`;
+          }
+        }else{
+          html += `<div class="block"><h3>表名</h3><div class="ev" style="color:#ff9db0">无法获取表名${e.error ? '：' + esc(e.error) : ''}</div></div>`;
+        }
+      }
+    }
+    box.innerHTML = html;
+  }else if (kind === 'brute'){
+    const found = data.found || [];
+    if (found.length){
+      let html = `<div class="verdict win"><div class="big">ACCESS GRANTED</div><div class="meta">共 ${found.length} 组有效凭据 · 已尝试 ${data.tried} 次</div></div>`;
+      for (const [u, p] of found){
+        html += `<div class="cred"><div><div class="lbl">USERNAME</div><div class="u">${esc(u)}</div></div><div class="sep">:</div><div><div class="lbl">PASSWORD</div><div class="p">${esc(p)}</div></div></div>`;
+      }
+      box.innerHTML = html;
+    }else{
+      box.innerHTML = `<div class="verdict safe"><div class="big">NO MATCH</div><div class="meta">已完成 ${data.tried} 次尝试，未找到有效凭据<br>可更换或扩充字典后重试</div></div>`;
+    }
+  }else if (kind === 'xss'){
+    if (!data.vulnerable){
+      const why = data.reflection === 'encoded'
+        ? '参数值被 HTML 编码输出（htmlspecialchars 类），< > " \' 均被转义，无法闭合标签'
+        : (data.reflection === 'absent' ? '参数值未出现在响应中，不是反射型注入点' : '未发现可用的 alert(1) payload');
+      const notes = (data.bypass || []).map(n => '› ' + esc(n)).join('<br>');
+      box.innerHTML = `<div class="verdict safe"><div class="big">NO XSS</div><div class="meta">${esc(why)}${notes ? '<br>' + notes : ''}</div></div>`;
+      return;
+    }
+    let html = `<div class="verdict xss"><div class="big">XSS FOUND</div><div class="meta">参数 <b style="color:#ffd166">${esc(data.param)}</b> 存在反射型 XSS · 上下文 <b style="color:#ffd166">${esc(data.context)}</b><br>仅 alert(1) 弹窗 · 无其它破坏</div></div>`;
+    html += `<div class="block"><h3>最终 PoC <span class="pill">ALERT(1)</span></h3>
+      <div class="pocbox"><code id="pocCode">${esc(data.poc)}</code>
+        <div class="poc-actions">
+          <button class="mini-btn" id="poc-copy">📋 复制</button>
+          <a class="mini-btn" href="${esc(data.poc_url)}" target="_blank" rel="noopener">🚀 新标签打开</a>
+        </div></div>
+      <div class="ev" style="margin-top:10px">URL: <span style="color:#7fe6ff;word-break:break-all">${esc(data.poc_url)}</span></div></div>`;
+    html += `<div class="block"><h3>Payload 测试 <span class="pill">${data.tests.length} 条</span></h3><div class="chips">` +
+      data.tests.map(t => `<span class="chip ${esc(t.status)}">${esc(t.payload)} · ${esc(t.status)}</span>`).join('') + `</div></div>`;
+    if (data.bypass && data.bypass.length){
+      html += `<div class="block"><h3>过滤 / WAF 绕过分析</h3><div class="ev">${data.bypass.map(n => '› ' + esc(n)).join('<br>')}</div></div>`;
+    }
+    if (data.bypass_tests && data.bypass_tests.length){
+      html += `<div class="block"><h3>备用绕过 Payload <span class="pill">${data.bypass_tests.length} 条</span></h3><div class="chips">` +
+        data.bypass_tests.map(t => `<span class="chip ${esc(t.status)}">${esc(t.payload)} · ${esc(t.status)}</span>`).join('') + `</div></div>`;
+    }
+    box.innerHTML = html;
+    const btn = document.getElementById('poc-copy');
+    if (btn) btn.onclick = () => {
+      const code = document.getElementById('pocCode').textContent;
+      const done = () => { btn.textContent = '✓ 已复制'; setTimeout(() => btn.textContent = '📋 复制', 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done).catch(done);
+      else done();
+    };
+  }
+}
+
+/* ================= 配置加载 & 事件 ================= */
+(async function init(){
+  try{
+    const cfg = await (await fetch('/api/config')).json();
+    $('sqli-url').value = cfg.sqli.url;
+    $('sqli-cookie').value = cfg.sqli.cookie;
+    $('brute-url').value = cfg.brute.url;
+    $('brute-cookie').value = cfg.brute.cookie;
+    $('brute-users').value = cfg.brute.usernames.join(', ');
+    $('brute-passes').value = cfg.brute.passwords.join(', ');
+    $('xss-url').value = cfg.xss.url;
+    $('xss-cookie').value = cfg.xss.cookie;
+  }catch(e){ /* ignore */ }
+})();
+
+$('sqli-run').onclick = () => startJob('sqli', {
+  url: $('sqli-url').value.trim(),
+  cookie: $('sqli-cookie').value.trim(),
+  time_based: $('sqli-time').checked,
+  exploit: $('sqli-exploit').checked,
+  dump_limit: parseInt($('sqli-limit').value, 10) || 50
+});
+
+$('brute-run').onclick = () => startJob('brute', {
+  url: $('brute-url').value.trim(),
+  cookie: $('brute-cookie').value.trim(),
+  usernames: $('brute-users').value,
+  passwords: $('brute-passes').value,
+  delay: parseFloat($('brute-delay').value) || 0,
+  all: $('brute-all').checked
+});
+
+$('xss-run').onclick = () => startJob('xss', {
+  url: $('xss-url').value.trim(),
+  cookie: $('xss-cookie').value.trim(),
+  param: $('xss-param').value.trim()
+});
+</script>
+</body>
+</html>
